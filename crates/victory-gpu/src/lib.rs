@@ -46,6 +46,20 @@ mod host;
 /// The F1 settings menu is shown (`host/menu.rs`): the title gets no keyboard meanwhile
 /// (read by the input module).
 pub static SETTINGS_MENU_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(windows)]
+static TITLE_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Records running title ID for title-specific GPU workarounds.
+#[cfg(windows)]
+pub fn set_title_id(id: u32) {
+    TITLE_ID.store(id, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[cfg(windows)]
+pub(crate) fn title_id() -> u32 {
+    TITLE_ID.load(std::sync::atomic::Ordering::Relaxed)
+}
 #[cfg(windows)]
 mod indirect;
 #[cfg(windows)]
