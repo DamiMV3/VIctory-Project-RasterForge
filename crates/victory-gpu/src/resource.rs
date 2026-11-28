@@ -1781,12 +1781,13 @@ pub(crate) fn host_made<'a>(
 }
 
 /// Unconditional host-texture floor for a given local VRAM budget (`None` when
-/// the adapter does not report one): up to 2 GiB, capped at a quarter of the
-/// reported budget so 4–6 GiB cards do not bypass the budget check early.
+/// the adapter does not report one). Cards up to 8 GiB get at most 512 MiB;
+/// larger cards retain the 2 GiB floor for initial world textures.
 #[cfg(any(windows, test))]
 fn texture_floor_bytes(vram_budget: Option<u64>) -> u64 {
     const MAX_FLOOR: u64 = 2 << 30;
     match vram_budget {
+        Some(budget) if budget <= 8 << 30 => (512 << 20).min(budget / 8),
         Some(budget) => MAX_FLOOR.min(budget / 4),
         None => MAX_FLOOR,
     }
@@ -1991,16 +1992,24 @@ pub(crate) fn room_line(budget: u64) -> u64 {
     }
 }
 
-/// The budget less what is left free for the host's own needs that are
-/// made with no room test (render target bursts, buffer copies, upload
-/// buffers): 768 MiB or a twentieth of the budget, whichever is more; never
-/// under 90 % of it. A flat 90 % left 1,060 MB of a 10,600 MB budget unused
+/// On budgets up to 8 GiB, texture admission and idle eviction start at 82%.
+/// This preserves room for render targets, driver allocations, and streaming
+/// bursts on 8 GiB cards. Larger budgets use the historical line below.
+///
+/// For budgets above 8 GiB, leave room for host needs without a room test
+/// (render target bursts, buffer copies, upload buffers): 768 MiB or 5%,
+/// whichever is larger, and never leave less than 10% free. A flat 90 % left
+/// 1,060 MB of a 10,600 MB budget unused
 /// while new textures waited (2026-11-26 16:52 run: "no room" at 9,526 to
 /// 9,881 MB weighed against 9,519 to 9,583); this gives about 290 MB of it
 /// to textures there, and keeps 90 % on cards of 7.5 GB or less.
 #[cfg(any(windows, test))]
 fn line_for(budget: u64) -> u64 {
-    budget.saturating_sub((768u64 << 20).max(budget / 20)).max(budget / 100 * 90)
+    if budget <= 8 << 30 {
+        budget / 100 * 82
+    } else {
+        budget.saturating_sub((768u64 << 20).max(budget / 20)).max(budget / 100 * 90)
+    }
 }
 
 /// For the card accounting line ([`card_accounting`]): the title texture
@@ -4803,16 +4812,15 @@ float4 lit() : SV_Target { return 1.0; }
     fn texture_floor_scales_with_vram_budget() {
         const GIB: u64 = 1 << 30;
         assert_eq!(texture_floor_bytes(None), 2 * GIB);
-        assert_eq!(texture_floor_bytes(Some(4 * GIB)), GIB);
-        assert_eq!(texture_floor_bytes(Some(6 * GIB)), 6 * GIB / 4);
-        assert_eq!(texture_floor_bytes(Some(8 * GIB)), 2 * GIB);
+        assert_eq!(texture_floor_bytes(Some(4 * GIB)), 512 << 20);
+        assert_eq!(texture_floor_bytes(Some(6 * GIB)), 512 << 20);
+        assert_eq!(texture_floor_bytes(Some(8 * GIB)), 512 << 20);
         assert_eq!(texture_floor_bytes(Some(12 * GIB)), 2 * GIB);
         assert_eq!(texture_floor_bytes(Some(24 * GIB)), 2 * GIB);
         assert_eq!(texture_floor_bytes(Some(32 * GIB)), 2 * GIB);
     }
 
-    /// The texture queue's line: the budget less 768 MiB or 5 %, never under
-    /// 90 % of it.
+    /// Low VRAM gets an 82% line; larger budgets keep 5% headroom.
     #[test]
     fn room_line_follows_the_budget() {
         const MIB: u64 = 1 << 20;
@@ -4820,8 +4828,8 @@ float4 lit() : SV_Target { return 1.0; }
         assert_eq!(line_for(10_600 * MIB), 9_832 * MIB);
         // 24 GB: 5 % free.
         assert_eq!(line_for(24_000 * MIB), 22_800 * MIB);
-        // 6 GB: 90 % (768 MiB would be more than a tenth).
-        assert_eq!(line_for(6_000 * MIB), 6_000 * MIB / 100 * 90);
+        // 6 GB: stop before driver and streaming allocations saturate VRAM.
+        assert_eq!(line_for(6_000 * MIB), 6_000 * MIB / 100 * 82);
         assert_eq!(line_for(0), 0);
     }
 
