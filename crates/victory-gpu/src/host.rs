@@ -2773,6 +2773,8 @@ struct Flight {
 }
 
 /// One thing in the line of what waits for the card, in order.
+// Flight stays inline to avoid one heap allocation per submitted flight.
+#[allow(clippy::large_enum_variant)]
 enum Late {
     Run(Flight),
     /// A bottom-of-pipe write of the flight before it: address, what, bytes.
@@ -8269,6 +8271,7 @@ enum Touch {
     /// The copy is given to shaders.
     Write(usize),
     /// Title memory is written.
+    #[allow(dead_code)] // Used by focused written-span unit tests.
     Title,
     Nothing,
     /// Another part of the submission begins.
