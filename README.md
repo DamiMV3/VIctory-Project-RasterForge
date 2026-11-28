@@ -199,7 +199,7 @@ benchmark.
 | Latest logged scene | 9 FPS, 114.8 ms/frame, 7,390 draws/frame |
 | Texture streaming | More textures appeared after DLSS and frame generation were disabled; missing textures remained |
 | Frame generation | Off during this test; performance not measured |
-| Stability | No crash-free claim; descriptor exhaustion appeared in the log |
+| Latest run stability | No crash; descriptor exhaustion warnings remained |
 
 Latest frame snapshot predates the descriptor-reuse patch. That patch builds;
 runtime improvement remains unmeasured. RTX 5070 and 4070 SUPER results belong
