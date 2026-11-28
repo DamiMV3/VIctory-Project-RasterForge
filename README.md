@@ -189,19 +189,21 @@ What this fork has on top of it is under
 
 ## Where it stands
 
-Tested on one PC: Windows 11, Ryzen 7 9800X3D, 64 GB RAM, **GeForce RTX 5070
-12 GB**; the title's Xbox Series build v1.0.2.1, Series X profile, 2560x1440
-output, DLSS Quality. Frame rates are the layer's own count, in the opening
-rooms.
+Tested on one PC: Windows 11 Pro, Ryzen 7 5700X, 32 GB RAM, and **GeForce RTX
+4060 8 GB**. Latest logged run used the Series S profile, DLSS off, frame
+generation off, and a 30 FPS cap. This is one scene snapshot, not a repeatable
+benchmark.
 
 | | |
 |---|---|
-| Opening rooms | mostly 26-30 frames a second rendered (33-38 ms a frame) |
-| Frame generation | 2x to 6x on top of that: by Streamline's own count, exactly 2, 4 and 6 frames shown for each one rendered |
-| Device losses, crashes | none in the measured runs |
-| Before this base (Series S, 720p to 1080p by DLSS) | 15-17 frames a second in the same rooms |
+| Latest logged scene | 9 FPS, 114.8 ms/frame, 7,390 draws/frame |
+| Texture streaming | More textures appeared after DLSS and frame generation were disabled; missing textures remained |
+| Frame generation | Off during this test; performance not measured |
+| Stability | No crash-free claim; descriptor exhaustion appeared in the log |
 
-foxhound's own measurements, on an RTX 4070 SUPER, are in its README.
+Latest frame snapshot predates the descriptor-reuse patch. That patch builds;
+runtime improvement remains unmeasured. RTX 5070 and 4070 SUPER results belong
+to other test systems, not this RTX 4060 report.
 
 What is known to be wrong:
 
