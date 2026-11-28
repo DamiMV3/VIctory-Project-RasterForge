@@ -2695,7 +2695,8 @@ void main(uint3 g : SV_GroupID, uint i : SV_GroupIndex) {
             }
             sig.unwrap()
         };
-        // Three records of 65,535 x 16 groups: about half the budget each.
+        // Two records use all but 2,048 budget units; the third uses those.
+        // Then the following 64-unit record must run empty.
         let Some((big, big_ptr)) = host.shared_buffer(3 * u64::from(STRIDE)) else {
             return;
         };
@@ -2708,7 +2709,7 @@ void main(uint3 g : SV_GroupID, uint i : SV_GroupIndex) {
         // SAFETY: mapped buffers of these sizes; nothing runs yet.
         unsafe {
             for i in 0..3 {
-                let words = [65535u32, 16, 1];
+                let words = if i < 2 { [65535u32, 16, 1] } else { [32, 1, 1] };
                 std::ptr::copy_nonoverlapping(
                     words.as_ptr().cast::<u8>(),
                     big_ptr.add(i * STRIDE as usize),
@@ -3178,6 +3179,7 @@ void main(uint3 group : SV_GroupID, uint3 thread : SV_DispatchThreadID) {
             }
             // SAFETY: an open list; the records are readable as arguments.
             unsafe {
+                warp.list.ResourceBarrier(&[uav_barrier()]);
                 warp.list.ResourceBarrier(&[transition(&dst, D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT, D3D12_RESOURCE_STATE_COPY_SOURCE)]);
                 warp.list.CopyBufferRegion(&back, 0, &dst, 0, 256);
             }
@@ -3191,7 +3193,18 @@ void main(uint3 group : SV_GroupID, uint3 thread : SV_DispatchThreadID) {
             };
             assert_eq!(out.iter().filter(|&&v| v == 1 << 22).count(), filled, "{times} times {records}: {out:?}");
             assert!(out.iter().all(|&v| v == 0 || v == 1 << 22));
-            assert_eq!(spent, BUDGET.min((1 << 26) * times * records as u32));
+            let mut expected = 0;
+            for _ in 0..records {
+                let cost = (1 << 26) * times;
+                if cost > BUDGET - expected {
+                    if super::rest() != 0 {
+                        expected = BUDGET;
+                    }
+                } else {
+                    expected += cost;
+                }
+            }
+            assert_eq!(spent, expected, "{times} times {records}: {out:?}");
         }
     }
 

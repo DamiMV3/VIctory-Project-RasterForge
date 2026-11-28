@@ -4112,6 +4112,14 @@ fn hand_back(back: &[Declared]) {
 }
 
 impl Host {
+    /// Software adapters may report depth-bounds support without enforcing it.
+    pub(crate) fn software_adapter(&self) -> bool {
+        self.adapter.as_ref().is_some_and(|adapter| {
+            // SAFETY: a plain query on the live DXGI adapter.
+            unsafe { adapter.GetDesc1() }.is_ok_and(|desc| desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0)
+        })
+    }
+
     /// Whether the host runs mesh shaders at shader model 6.6 (translated
     /// mesh shaders need both); logged once.
     pub(crate) fn mesh_shaders(&self) -> bool {
@@ -4162,7 +4170,7 @@ impl Host {
                     )
                     .is_ok()
             };
-            let supported = ok && options.DepthBoundsTestSupported.as_bool();
+            let supported = !self.software_adapter() && ok && options.DepthBoundsTestSupported.as_bool();
             tracing::info!(supported, "host depth bounds support");
             supported
         })
