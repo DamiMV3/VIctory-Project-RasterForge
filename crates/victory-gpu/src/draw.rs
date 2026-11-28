@@ -3191,7 +3191,14 @@ impl State {
         // surfaces at 192 MB a frame) gets three times the bytes and the time until it
         // drains; `VICTORY_TEXTURE_CATCHUP=0` keeps the plain budget.
         static CATCHUP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let catchup = *CATCHUP.get_or_init(|| std::env::var_os("VICTORY_TEXTURE_CATCHUP").is_none_or(|v| v != "0"));
+        let gta6_8gb_pool_full = crate::title_id() == 0x7952_987A
+            && !room
+            && memory.is_some_and(|[budget, ..]| budget <= (8u64 << 30));
+        // GTA VI cannot catch up textures while its 8-GiB pool has no room.
+        // Keep normal frame budget until room returns.
+        let catchup = *CATCHUP.get_or_init(|| {
+            std::env::var_os("VICTORY_TEXTURE_CATCHUP").is_none_or(|v| v != "0")
+        }) && !gta6_8gb_pool_full;
         let (per_frame, span) = if catchup && on_time >= 1024 { (per_frame * 3, span * 3) } else { (per_frame, span) };
         // A run made early (`State::early_textures`) has a budget of its
         // own: its bytes on top of what the frame has spent so far.

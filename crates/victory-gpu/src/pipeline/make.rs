@@ -93,6 +93,14 @@ fn water_light_left_out(shaders: &[Arc<Shader>]) -> bool {
 }
 
 fn left_out(shaders: &[Arc<Shader>]) -> Option<&'static str> {
+    // GTA VI 1.0.2.1 repeatedly lost the device in this compute dispatch.
+    if crate::title_id() == 0x7952_987A
+        && shaders
+            .iter()
+            .any(|s| s.stage == "compute" && s.hash == "6b82bc7d22016cb5")
+    {
+        return Some("GTA VI crash-traced compute shader left out");
+    }
     if !leave_out().is_empty() && shaders.iter().any(|s| leave_out().contains(&s.hash)) {
         return Some("named in VICTORY_LEAVE_OUT, left out");
     }

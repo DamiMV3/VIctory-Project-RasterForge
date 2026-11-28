@@ -217,6 +217,8 @@ fn tag_end(text: &str) -> Option<usize> {
 static TITLE: Mutex<Option<Title>> = Mutex::new(None);
 
 pub fn set_title(title: Title) {
+    #[cfg(windows)]
+    victory_gpu::set_title_id(title.id);
     *TITLE.lock().unwrap_or_else(|e| e.into_inner()) = Some(title);
 }
 
